@@ -11,8 +11,8 @@ import pandas as pd
 # ==============================================================================
 # ĐIỀU CHỈNH ĐƯỜNG DẪN TRỰC TIẾP TẠI ĐÂY
 # ==============================================================================
-PARQUET_PATH = Path(r"E:\SGOD\dataset_congbao\metadata.parquet")
-CSV_PATH = Path(r"E:\SGOD\dataset_congbao\metadata.csv")
+PARQUET_PATH = Path(r"E:\SGOD\congbao-vietnam-dataset_test\metadata.parquet")
+CSV_PATH = Path(r"E:\SGOD\congbao-vietnam-dataset_test\metadata.csv")
 # ==============================================================================
 
 
