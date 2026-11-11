@@ -12,7 +12,7 @@ Dự án giải quyết trọn vẹn luồng xử lý từ tài liệu thô đ�
 
 1. **Module 1 — Nhận diện chữ quang học (`module/OCR`)**: Phát hiện vị trí từng dòng văn bản (text-line detection) bằng **YOLOv11m** (đã fine-tune), nhận diện tiếng Việt theo từng dòng bằng **VietOCR (VGG-Transformer)** (đã fine-tune), và khôi phục thứ tự đọc tự nhiên theo tọa độ.
 2. **Lọc ngữ cảnh & Định vị khối chữ ký**: Loại bỏ nhiễu chữ ký số, tách phần đầu/trích yếu trang 1 và tự động tìm khối chữ ký/xác thực trên tài liệu nhiều trang để tránh tràn ngữ cảnh.
-3. **Module 2 — Trích xuất thông tin (`module/IE`)**: Sử dụng **Qwen3-VL-2B-Instruct** fine-tune bằng **LoRA (PEFT)** (hỗ trợ lượng tử hóa 4-bit NF4) để bóc tách chính xác **7 trường metadata** ra định dạng JSON.
+3. **Module 2 — Trích xuất thông tin (`module/IE`)**: Sử dụng **Qwen3-VL-2B-Instruct** fine-tune bằng **LoRA (PEFT)** để bóc tách chính xác **7 trường metadata** ra định dạng JSON.
 
 ---
 
@@ -137,7 +137,6 @@ pipeline = DocumentPipeline(
     lora_path="module/IE/checkpoint",
     yolo_weight="module/OCR/weights/best_yolo_ep100.pt",
     vietocr_weight="module/OCR/weights/vgg_transformer_best.pth",
-    load_in_4bit=True,  # Đặt False nếu muốn chạy bfloat16/float16
 )
 
 result = pipeline.process(
@@ -163,11 +162,10 @@ python module/OCR/script/batch_ocr.py \
 * `detector.imgsz`: Kích thước ảnh đầu vào cho YOLOv11m (mặc định `1024`)
 * `detector.conf_thres` / `iou_thres`: Ngưỡng confidence và IoU NMS (`0.25` / `0.45`)
 * `recognizer.config_base`: Kiến trúc VietOCR (`vgg_transformer`)
-* `sorting.y_threshold_ratio`: Ngưỡng chênh lệch trục Y để gom các từ vào cùng một dòng (`0.5`)
 
 ---
 
 ## Công nghệ sử dụng
 
 * **Computer Vision & OCR:** PyTorch, Ultralytics (YOLOv11m), VietOCR (`vgg_transformer`), OpenCV, PyMuPDF (`fitz`)
-* **LLM / VLM Fine-tuning:** Hugging Face `transformers`, `peft` (LoRA), `accelerate`, `bitsandbytes` (4-bit NF4), `Qwen/Qwen3-VL-2B-Instruct`
+* **LLM / VLM Fine-tuning:** Hugging Face `transformers`, `peft` (LoRA), `accelerate`, `Qwen/Qwen3-VL-2B-Instruct`
