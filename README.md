@@ -10,7 +10,7 @@ Văn bản hành chính và pháp luật Việt Nam (Nghị định, Quyết đ�
 
 Dự án giải quyết trọn vẹn luồng xử lý từ tài liệu thô đến dữ liệu JSON chuẩn hóa sẵn sàng lưu cơ sở dữ liệu:
 
-1. **Module 1 — Nhận diện chữ quang học (`module/OCR`)**: Phát hiện vị trí từng từ bằng **YOLOv11m** (đã fine-tune), nhận diện tiếng Việt bằng **VietOCR (VGG-Transformer)** (đã fine-tune), và khôi phục thứ tự đọc tự nhiên theo tọa độ dòng/cột.
+1. **Module 1 — Nhận diện chữ quang học (`module/OCR`)**: Phát hiện vị trí từng dòng văn bản (text-line detection) bằng **YOLOv11m** (đã fine-tune), nhận diện tiếng Việt theo từng dòng bằng **VietOCR (VGG-Transformer)** (đã fine-tune), và khôi phục thứ tự đọc tự nhiên theo tọa độ.
 2. **Lọc ngữ cảnh & Định vị khối chữ ký**: Loại bỏ nhiễu chữ ký số, tách phần đầu/trích yếu trang 1 và tự động tìm khối chữ ký/xác thực trên tài liệu nhiều trang để tránh tràn ngữ cảnh.
 3. **Module 2 — Trích xuất thông tin (`module/IE`)**: Sử dụng **Qwen3-VL-2B-Instruct** fine-tune bằng **LoRA (PEFT)** (hỗ trợ lượng tử hóa 4-bit NF4) để bóc tách chính xác **7 trường metadata** ra định dạng JSON.
 
@@ -24,7 +24,7 @@ Tài liệu PDF / Ảnh Scan
         ▼
 ┌──────────────────────────────────────────────────────────┐
 │ 1. Giai đoạn OCR (module/OCR)                            │
-│    PyMuPDF (200 DPI) ─► YOLOv11m Word Detection (1024px) │
+│    PyMuPDF (200 DPI) ─► YOLOv11m Line Detection (1024px) │
 │                      ─► VietOCR (VGG-Transformer)        │
 │                      ─► Box Sorter (Sắp xếp thứ tự đọc)  │
 └──────────────────────────────────────────────────────────┘
@@ -67,8 +67,8 @@ Dữ liệu JSON chuẩn hóa (7 trường thông tin hành chính)
 
 | Thành phần | Mô hình | Tập Train | Tập Test | Kết quả |
 | :--- | :--- | :---: | :---: | :--- |
-| **Phát hiện từ (Word Detection)** | YOLOv11m (fine-tuned) | 6,000 ảnh | 680 ảnh | **0.995 mAP@50**, **0.947 mAP@50-95** |
-| **Nhận diện chữ (Text Recognition)** | VietOCR (`vgg_transformer`, fine-tuned) | 223,000 ảnh từ | 23,000 ảnh từ | **0.98% CER**, **3.93% WER** |
+| **Phát hiện dòng (Text-Line Detection)** | YOLOv11m (fine-tuned) | 6,000 ảnh | 680 ảnh | **0.995 mAP@50**, **0.947 mAP@50-95** |
+| **Nhận diện chữ (Text Recognition)** | VietOCR (`vgg_transformer`, fine-tuned) | 223,000 ảnh dòng | 23,000 ảnh dòng | **0.98% CER**, **3.93% WER** |
 
 ### 2. Giai đoạn Trích xuất Thông tin (`Qwen3-VL-2B-Instruct`)
 
@@ -77,7 +77,6 @@ Dữ liệu JSON chuẩn hóa (7 trường thông tin hành chính)
 | Phiên bản mô hình | Khớp trọn vẹn 5/5 | Độ chính xác TB | Số ký hiệu | Loại văn bản | Cơ quan ban hành | Ngày ban hành | Người ký |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | Base `Qwen3-VL-2B-Instruct` | 21.0% | 76.8% | 91.0% | 69.0% | 52.0% | 81.0% | 91.0% |
-| LoRA Fine-tuned (`ft-45`) | 61.0% | 85.0% | 88.0% | 94.0% | 84.0% | 76.0% | 83.0% |
 | **LoRA Fine-tuned (`v2`)** | **88.0%** | **95.6%** | **93.0%** | **99.0%** | **94.0%** | **98.0%** | **94.0%** |
 
 > **Điểm nổi bật:** Chỉ với **80 văn bản gán nhãn** để fine-tune LoRA (`r=16`, `lora_alpha=32` trên các lớp attention và MLP của `Qwen3-VL-2B-Instruct`), tỷ lệ khớp đúng hoàn toàn 5/5 trường tăng **+67.0 điểm %** (21.0% → 88.0%); riêng trường **Cơ quan ban hành** tăng từ 52.0% → 94.0% và **Loại văn bản** từ 69.0% → 99.0%.
