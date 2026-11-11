@@ -119,7 +119,7 @@ def run(input_path: str, lora_path: str, output_dir: str,
 
 
 run(
-    input_path=r"E:\SGOD\results\data_qwen\2026_557_383_2026_NĐ-CP_context.txt",
+    input_path=r"E:\SGOD\vietnamese-document-ai\data\processed",
     lora_path=r"E:\SGOD\vietnamese-document-ai\module\IE\checkpoint\checkpoint-45",
     output_dir=r"E:\SGOD\vietnamese-document-ai\module\IE\outputs\Lora_Ck45",
 )

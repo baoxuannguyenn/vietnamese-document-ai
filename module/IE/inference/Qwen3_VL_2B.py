@@ -87,11 +87,56 @@ def parse_json_from_response(raw_text: str) -> Dict[str, Any]:
     """Bóc tách chuỗi JSON chuẩn từ kết quả trả về của LLM."""
     cleaned = re.sub(r"^```json\s*|```$", "", raw_text.strip(), flags=re.MULTILINE | re.IGNORECASE).strip()
     match = re.search(r"\{[\s\S]*\}", cleaned)
-    if match:
-        try:
-            return json.loads(match.group(0))
-        except json.JSONDecodeError:
-            pass
+    if not match:
+        return {"raw_response": raw_text, "error": "No JSON block found"}
+
+    json_str = match.group(0)
+
+    # 1. Thử parse trực tiếp
+    try:
+        return json.loads(json_str)
+    except json.JSONDecodeError:
+        pass
+
+    # 2. Xử lý trường hợp có dấu " unescaped bên trong value (đặc biệt là trường trich_yeu)
+    try:
+        lines = json_str.split("\n")
+        fixed_lines = []
+        for line in lines:
+            # Match dòng dạng: "key": "value...",
+            kv_multi = re.match(r'^(\s*"[a-zA-Z0-9_]+"\s*:\s*)"(.*)"(,?)\s*$', line)
+            if kv_multi:
+                prefix = kv_multi.group(1)
+                val = kv_multi.group(2)
+                suffix = kv_multi.group(3)
+                # Thay các dấu " bên trong ruột thành '
+                clean_val = val.replace('"', "'")
+                line = f'{prefix}"{clean_val}"{suffix}'
+            fixed_lines.append(line)
+        fixed_json = "\n".join(fixed_lines)
+        return json.loads(fixed_json)
+    except Exception:
+        pass
+
+    # 3. Fallback dùng regex trích xuất từng trường cụ thể
+    fields = ["loai_van_ban", "so_ky_hieu", "co_quan_ban_hanh", "ngay_ban_hanh", "trich_yeu", "nguoi_ky", "cong_bao"]
+    extracted = {}
+    for i, f in enumerate(fields):
+        next_fields = "|".join(fields[i+1:] + [r"\}"])
+        pat = rf'"{f}"\s*:\s*(?:null|"?(.*?)"?)(?=\s*,\s*"(?:{next_fields})|\s*\}})'
+        m = re.search(pat, json_str, re.DOTALL)
+        if m:
+            val = m.group(1)
+            if val is None or val.strip().lower() == "null":
+                extracted[f] = None
+            else:
+                extracted[f] = val.strip().strip('"').replace('"', "'")
+        else:
+            extracted[f] = None
+
+    if any(extracted.values()):
+        return extracted
+
     return {"raw_response": raw_text, "error": "JSON parse error"}
 
 

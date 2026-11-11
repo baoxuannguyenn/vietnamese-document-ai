@@ -31,7 +31,13 @@ class OCRPipeline:
         self.config_path = self._resolve_path(config_path)
         with open(self.config_path, "r", encoding="utf-8") as f:
             self.config = yaml.safe_load(f)
-        self.config.update(overrides)
+        
+        # Merge overrides (hỗ trợ nested dict như detector, recognizer)
+        for key, val in overrides.items():
+            if isinstance(val, dict) and key in self.config and isinstance(self.config[key], dict):
+                self.config[key].update(val)
+            else:
+                self.config[key] = val
 
         # 1. Cấu hình phần cứng & tham số từ YAML
         self.device = self.config.get("device", "cuda")
@@ -44,9 +50,12 @@ class OCRPipeline:
         self.line_break = sort_cfg.get("line_break", True)
         self.default_dpi = data_cfg.get("dpi", 200)
 
-        # 2. Khởi tạo Models từ các paths lấy trực tiếp trong file .yaml
+        # 2. Khởi tạo Models từ các paths lấy trực tiếp trong file .yaml (hoặc overrides)
+        yolo_path = det_cfg.get("model_path")
+        vietocr_path = rec_cfg.get("weight_path")
+
         self.detector = WordDetector(
-            model_path=self._resolve_path(det_cfg.get("model_path")),
+            model_path=self._resolve_path(yolo_path),
             device=self.device,
             conf_thres=det_cfg.get("conf_thres", 0.25),
             iou_thres=det_cfg.get("iou_thres", 0.45),
@@ -54,7 +63,7 @@ class OCRPipeline:
         )
         self.recognizer = TextRecognizer(
             config_base=rec_cfg.get("config_base", "vgg_transformer"),
-            weight_path=self._resolve_path(rec_cfg.get("weight_path")),
+            weight_path=self._resolve_path(vietocr_path),
             device=self.device,
             beamsearch=rec_cfg.get("beamsearch", False)
         )

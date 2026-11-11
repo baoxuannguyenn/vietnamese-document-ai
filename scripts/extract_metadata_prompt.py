@@ -19,17 +19,26 @@ from typing import List, Dict, Any, Optional
 # Các từ khóa chức danh/thẩm quyền ký để định vị khối ký
 # Các mẫu dòng chức danh chuẩn trong khối chữ ký của Văn bản Hành chính Việt Nam
 SIG_PATTERNS = [
-    r"^TM\.\s*(CHÍNH PHỦ|ỦY BAN|HỘI ĐỒNG|QUỐC HỘI)",
-    r"^KT\.\s*(THỦ TƯỚNG|BỘ TRƯỞNG|CHỦ TỊCH|THỐNG ĐỐC|CHỦ NHIỆM|TỔNG KIỂM TOÁN|TỔNG CỤC TRƯỞNG)",
-    r"^(THỦ TƯỚNG|PHÓ THỦ TƯỚNG)\s*$",
-    r"^(BỘ TRƯỞNG|THỨ TRƯỞNG)\s*$",
-    r"^(THỐNG ĐỐC|PHÓ THỐNG ĐỐC)\s*$",
-    r"^(CHỦ TỊCH|PHÓ CHỦ TỊCH)\s*$",
-    r"^(CHỦ NHIỆM|PHÓ CHỦ NHIỆM)\s*$",
-    r"^(TỔNG KIỂM TOÁN NHÀ NƯỚC|PHÓ TỔNG KIỂM TOÁN NHÀ NƯỚC)\s*$",
-    r"^TL\.\s*(THỦ TƯỚNG|BỘ TRƯỞNG|CHỦ TỊCH|CHỦ NHIỆM)",
-    r"^TUQ\.\s*(THỦ TƯỚNG|BỘ TRƯỞNG|CHỦ TỊCH)",
+    r"\bTM\.\s*(CHÍNH PHỦ|ỦY BAN|HỘI ĐỒNG|QUỐC HỘI)\b",
+    r"\bKT\.\s*(THỦ TƯỚNG|BỘ TRƯỞNG|VIỆN TRƯỞNG|CHÁNH ÁN|CHỦ TỊCH|THỐNG ĐỐC|CHỦ NHIỆM|TỔNG KIỂM TOÁN|TỔNG CỤC TRƯỞNG)\b",
+    r"\bTL\.\s*(THỦ TƯỚNG|BỘ TRƯỞNG|CHỦ TỊCH|CHỦ NHIỆM)\b",
+    r"\bTUQ\.\s*(THỦ TƯỚNG|BỘ TRƯỞNG|CHỦ TỊCH)\b",
     r"XÁC THỰC VĂN BẢN HỢP NHẤT"
+]
+
+# Các chức danh độc lập (khi không có KT./TM.) chỉ đứng một mình hoặc dạng liệt kê chức danh ký
+STANDALONE_SIG_PATTERNS = [
+    r"^\s*(THỦ TƯỚNG|PHÓ THỦ TƯỚNG)\s*$",
+    r"^\s*(BỘ TRƯỞNG|THỨ TRƯỞNG)\s*$",
+    r"^\s*(VIỆN TRƯỞNG|PHÓ VIỆN TRƯỞNG)\s*$",
+    r"^\s*(CHÁNH ÁN|PHÓ CHÁNH ÁN)\s*$",
+    r"^\s*(THỐNG ĐỐC|PHÓ THỐNG ĐỐC)\s*$",
+    r"^\s*(CHỦ TỊCH|PHÓ CHỦ TỊCH)\s*$",
+    r"^\s*(CHỦ NHIỆM|PHÓ CHỦ NHIỆM)\s*$",
+    r"^\s*(TRƯỞNG BAN|PHÓ TRƯỞNG BAN)\s*$",
+    r"^\s*(TỔNG KIỂM TOÁN NHÀ NƯỚC|PHÓ TỔNG KIỂM TOÁN NHÀ NƯỚC)\s*$",
+    # Cho phép nhiều chức danh đứng cạnh nhau trên cùng 1 dòng (văn bản liên tịch)
+    r"^\s*(?:(?:THỦ TƯỚNG|BỘ TRƯỞNG|VIỆN TRƯỞNG|CHÁNH ÁN|CHỦ TỊCH|THỐNG ĐỐC|CHỦ NHIỆM|TRƯỞNG BAN|THỨ TRƯỞNG|PHÓ VIỆN TRƯỞNG|PHÓ TRƯỞNG BAN)\s*){2,}\s*$"
 ]
 
 
@@ -37,17 +46,31 @@ def is_signature_line(line: str, is_first_page: bool = False, line_idx: int = 0)
     line = line.strip()
     if not line:
         return False
-    # Ở trang 1, nếu nằm ở phần đầu văn bản (< dòng 15) thường là căn cứ hoặc tên cơ quan ban hành, bỏ qua
-    if is_first_page and line_idx < 15:
+    # Loại trừ các câu căn cứ, câu trích dẫn hoặc câu dẫn nhập ban hành
+    if re.search(r"\b(của|theo|về|gửi|kính gửi|đề nghị|quy định|hướng dẫn|căn cứ|thống nhất|chịu trách nhiệm|ban hành|phối hợp|nguyên tắc|áp dụng)\b", line, re.IGNORECASE):
         return False
     
-    # Loại trừ các câu trích dẫn: "của Bộ...", "theo...", "kèm theo...", "quy định..."
-    if re.search(r"\b(của|theo|về|gửi|kính gửi|đề nghị|quy định|hướng dẫn|căn cứ)\b", line, re.IGNORECASE):
+    # Khối chức danh ký là các dòng tiêu đề ngắn (thường < 80 ký tự)
+    if len(line) > 80:
         return False
-    
+
+    # Bỏ qua nếu kết thúc bằng dấu chấm câu (dấu hiệu của câu văn, không phải tiêu đề chức danh ký)
+    if line.endswith(".") or line.endswith(";") or line.endswith(":"):
+        return False
+
     for pat in SIG_PATTERNS:
         if re.search(pat, line, re.IGNORECASE):
             return True
+
+    # Đối với các chức danh đứng một mình (như TRƯỞNG BAN, BỘ TRƯỞNG, PHÓ THỦ TƯỚNG):
+    # Nếu ở trang 1, chỉ cho phép nếu nằm ở nửa dưới của trang (line_idx >= 15) để không nhầm với phần đầu
+    if is_first_page and line_idx < 15:
+        return False
+
+    for pat in STANDALONE_SIG_PATTERNS:
+        if re.search(pat, line, re.IGNORECASE):
+            return True
+
     return False
 
 
@@ -188,7 +211,7 @@ def build_qwen_input_context(ocr_json_path: str) -> Dict[str, Any]:
                 matched_pages.append((p, l))
                 break
 
-    found_page = total_pages
+    found_page = None
     if matched_pages:
         # Mặc định lấy trang đầu tiên khớp (văn bản chính trước phụ lục)
         found_page = matched_pages[0][0]
@@ -199,36 +222,42 @@ def build_qwen_input_context(ocr_json_path: str) -> Dict[str, Any]:
                 break
 
     # 3. Lấy text khối chữ ký từ found_page và lọc bỏ chữ ký số
-    p_content = content_map.get(found_page, {})
-    p_page = pages_map.get(found_page, {})
-    results = p_page.get("results", [])
-    lines = p_content.get("lines", [])
-    img_size = p_page.get("image_size") or {}
-    page_w = img_size.get("width") or 1800
+    clean_signature_text = ""
+    if found_page is not None:
+        p_content = content_map.get(found_page, {})
+        p_page = pages_map.get(found_page, {})
+        results = p_page.get("results", [])
+        lines = p_content.get("lines", [])
+        img_size = p_page.get("image_size") or {}
+        page_w = img_size.get("width") or 1800
 
-    raw_signature_text = get_raw_signature_block(results, lines, page_width=page_w, is_first_page=(found_page == 1))
-    if not raw_signature_text and lines:
-        raw_signature_text = "\n".join(lines[-15:])
-    clean_signature_text = clean_signature_block(raw_signature_text)
+        raw_signature_text = get_raw_signature_block(results, lines, page_width=page_w, is_first_page=(found_page == 1))
+        if raw_signature_text:
+            clean_signature_text = clean_signature_block(raw_signature_text)
 
     # 4. Ghép nối thành 1 Context Text tinh gọn
+    if clean_signature_text:
+        sig_block_display = f"""[KHỐI CHỮ KÝ / XÁC THỰC VĂN BẢN (TRANG {found_page})]:
+{clean_signature_text}"""
+    else:
+        sig_block_display = "[KHỐI CHỮ KÝ / XÁC THỰC VĂN BẢN]:\nVăn bản không có khối chữ ký hoặc người ký."
+
     context_text = f"""[PHẦN ĐẦU VĂN BẢN (TRANG 1)]:
 {page_1_clean_text}
 
-[KHỐI CHỮ KÝ / XÁC THỰC VĂN BẢN (TRANG {found_page if found_page else total_pages})]:
-{clean_signature_text if clean_signature_text else "Không có khối chữ ký"}"""
+{sig_block_display}"""
 
     # 5. Prompt tinh gọn tối đa, tiết kiệm token, đồng bộ 100% với nhãn Ground Truth
-    full_prompt = f"""Trích xuất thông tin hành chính từ văn bản dưới đây thành duy nhất 1 JSON gồm 7 trường: loai_van_ban, so_ky_hieu, co_quan_ban_hanh, ngay_ban_hanh, trich_yeu, nguoi_ky, cong_bao.
+    full_prompt = f"""Trích xuất 7 trường JSON từ văn bản dưới đây: loai_van_ban, so_ky_hieu, co_quan_ban_hanh, ngay_ban_hanh, trich_yeu, nguoi_ky, cong_bao.
 
 Quy tắc:
-- loai_van_ban: viết hoa chữ cái đầu (Thông tư, Nghị định, Quyết định...). Nếu có "/VBHN-" thì là "Văn bản hợp nhất".
-- so_ky_hieu: BẮT BUỘC là mã có dấu gạch chéo "/" sau chữ "Số:" (VD: 47/2026/TT-BCA, 50/2026/TT-BTC, 840/QĐ-TTg). TUYỆT ĐỐI KHÔNG lấy số đơn lẻ từ "CÔNG BÁO/Số...".
-- co_quan_ban_hanh: tên cơ quan in hoa, bỏ Quốc hiệu và Tiêu ngữ; VBHN-VPQH là "VĂN PHÒNG QUỐC HỘI".
-- ngay_ban_hanh: BẮT BUỘC lấy từ dòng địa danh (VD: "Hà Nội, ngày 12 tháng 5 năm 2026" -> "12/05/2026"). TUYỆT ĐỐI KHÔNG lấy ngày của Công Báo.
-- trich_yeu: tóm tắt nội dung chính ngay dưới loại văn bản.
-- nguoi_ky: chỉ họ tên người ký ở khối chữ ký, bỏ chức danh/quân hàm.
-- cong_bao: từ dòng "CÔNG BÁO/Số [X]/Ngày [DD-MM-YYYY]" trên đầu trang, chuyển thành định dạng chuẩn "Công báo số [X] ngày YYYY-MM-DD" (ví dụ "CÔNG BÁO/Số 288/Ngày 29-05-2026 60" -> "Công báo số 288 ngày 2026-05-29"). Nếu không có thì để null.
+- loai_van_ban: viết hoa chữ cái đầu (Thông tư, Nghị định, Quyết định...). Có "/VBHN-" thì ghi "Văn bản hợp nhất".
+- so_ky_hieu: mã có "/" sau "Số:" (VD: 47/2026/TT-BCA, 840/QĐ-TTg). Không lấy số Công báo.
+- co_quan_ban_hanh: in hoa tên cơ quan, bỏ Quốc hiệu/Tiêu ngữ; VBHN-VPQH là "VĂN PHÒNG QUỐC HỘI".
+- ngay_ban_hanh: lấy từ dòng địa danh (VD: "Hà Nội, ngày 12 tháng 5 năm 2026" -> "12/05/2026"). Không lấy ngày Công báo.
+- trich_yeu: chép NGUYÊN VĂN và ĐẦY ĐỦ dòng nội dung ngay dưới loại văn bản (giữ nguyên "Về việc...", không tóm tắt, nối thành 1 dòng).
+- nguoi_ky: chỉ họ tên người ký (bỏ chức danh/quân hàm). Không có khối ký thì để null.
+- cong_bao: từ "CÔNG BÁO/Số [X]/Ngày [DD-MM-YYYY]" -> "Công báo số [X] ngày YYYY-MM-DD" (giữ nguyên "-VBHN" nếu có, VD: "Công báo số 544-VBHN ngày 2026-10-06"; không có để null).
 
 NGỮ CẢNH VĂN BẢN:
 \"\"\"
@@ -291,7 +320,11 @@ def save_dataset_for_qwen(info: Dict[str, Any], dataset_dir: str = "dataset_for_
                 assistant_output["ngay_ban_hanh"] = str(row.get("Ngày ban hành", "")).strip() or None
                 assistant_output["trich_yeu"] = str(row.get("Trích yếu", "")).strip() or None
                 if pd.notna(row.get("Người ký")) and str(row.get("Người ký")).strip():
-                    assistant_output["nguoi_ky"] = str(row.get("Người ký")).strip()
+                    # Nếu trong context hoàn toàn không có khối chữ ký hoặc người ký, đồng bộ nhãn nguoi_ky về null để tránh hallucination
+                    if not info.get("raw_signature_text"):
+                        assistant_output["nguoi_ky"] = None
+                    else:
+                        assistant_output["nguoi_ky"] = str(row.get("Người ký")).strip()
                 if pd.notna(row.get("Công báo")) and str(row.get("Công báo")).strip():
                     assistant_output["cong_bao"] = str(row.get("Công báo")).strip()
         except Exception as e:
@@ -359,9 +392,9 @@ if __name__ == "__main__":
                 default_csv = found[0]
 
     parser = argparse.ArgumentParser(description="Trích xuất Prompt và chuẩn bị Dataset Qwen từ file OCR JSON")
-    parser.add_argument("--json_path", type=str, default=r"E:\SGOD\results\ocr_output", help="Đường dẫn file .json hoặc thư mục chứa các file OCR JSON")
-    parser.add_argument("--metadata_csv", type=str, default=r"E:\SGOD\dataset_congbao\metadata.csv", help="Đường dẫn file metadata.csv")
-    parser.add_argument("--dataset_dir", type=str, default=r"E:\SGOD\results\data_qwen", help="Thư mục xuất dataset")  
+    parser.add_argument("--json_path", type=str, default=r"E:\SGOD\vietnamese-document-ai\data\raw\json_output", help="Đường dẫn file .json hoặc thư mục chứa các file OCR JSON")
+    parser.add_argument("--metadata_csv", type=str, default=r"E:\SGOD\congbao-vietnam-dataset_test\metadata.csv", help="Đường dẫn file metadata.csv")
+    parser.add_argument("--dataset_dir", type=str, default=r"E:\SGOD\vietnamese-document-ai\data\processed", help="Thư mục xuất dataset")  
     parser.add_argument("--reset", action="store_true", help="Xóa train.jsonl cũ trước khi sinh mới (tránh trùng lặp khi chạy lại)")
 
     args = parser.parse_args()
