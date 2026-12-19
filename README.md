@@ -87,6 +87,11 @@ Dữ liệu JSON chuẩn hóa (7 trường thông tin hành chính)
 
 ```text
 vietnamese-document-ai/
+├── app/
+│   ├── main.py                       # FastAPI server (upload, extract, CRUD MongoDB)
+│   └── static/index.html             # Giao diện Web UI tải tài liệu & tra cứu
+├── db/
+│   └── mongo.py                      # Lớp kết nối & lưu trữ MongoDB (documents, ocr_pages)
 ├── pipeline/
 │   └── document_pipeline.py          # Pipeline tổng hợp End-to-End (OCR + Context + Qwen3-VL)
 ├── module/
@@ -156,7 +161,24 @@ python module/OCR/script/batch_ocr.py \
     --dpi 200
 ```
 
-### 3. Tùy chỉnh cấu hình (`module/OCR/config/ocr.yaml`)
+### 3. Triển khai Web App & API (FastAPI + MongoDB)
+
+1. Tạo file `.env` từ mẫu `.env.example` và cấu hình `MONGODB_URI` (local hoặc MongoDB Atlas) cùng `LOAD_IN_4BIT=true` (khuyến nghị cho GPU 4GB VRAM, đặt `false` nếu dùng GPU ≥ 8GB VRAM):
+
+```bash
+cp .env.example .env
+```
+
+2. Khởi chạy FastAPI server:
+
+```bash
+uvicorn app.main:app --host 0.0.0.0 --port 8000
+```
+
+* **Giao diện Web UI:** `http://localhost:8000`
+* **Swagger API Docs:** `http://localhost:8000/docs`
+
+### 4. Tùy chỉnh cấu hình (`module/OCR/config/ocr.yaml`)
 
 * `dataset.dpi`: Độ phân giải khi render PDF sang ảnh (mặc định `200`)
 * `detector.imgsz`: Kích thước ảnh đầu vào cho YOLOv11m (mặc định `1024`)
@@ -169,3 +191,4 @@ python module/OCR/script/batch_ocr.py \
 
 * **Computer Vision & OCR:** PyTorch, Ultralytics (YOLOv11m), VietOCR (`vgg_transformer`), OpenCV, PyMuPDF (`fitz`)
 * **LLM / VLM Fine-tuning:** Hugging Face `transformers`, `peft` (LoRA), `accelerate`, `Qwen/Qwen3-VL-2B-Instruct`
+* **Backend & Database:** FastAPI, Uvicorn, PyMongo (MongoDB)

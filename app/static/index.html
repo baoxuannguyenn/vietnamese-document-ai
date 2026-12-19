@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vietnamese Document AI</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --danger: #dc2626;
+      --success: #16a34a;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    header {
+      background: #0f172a;
+      color: #fff;
+      padding: 16px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    header h1 { margin: 0; font-size: 1.25rem; }
+    header a { color: #93c5fd; text-decoration: none; font-size: 0.9rem; }
+    .container {
+      max-width: 1200px;
+      margin: 24px auto;
+      padding: 0 16px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+    }
+    @media (max-width: 900px) {
+      .container { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 20px;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+    }
+    .full-width { grid-column: 1 / -1; }
+    h2 { margin: 0 0 14px; font-size: 1.05rem; }
+    .upload-box {
+      border: 2px dashed #cbd5e1;
+      border-radius: 8px;
+      padding: 20px;
+      text-align: center;
+      background: #f8fafc;
+      margin-bottom: 12px;
+    }
+    .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    button {
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      padding: 9px 16px;
+      font-size: 0.9rem;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    button:hover { background: var(--primary-hover); }
+    button:disabled { opacity: 0.6; cursor: not-allowed; }
+    button.secondary { background: #475569; }
+    button.danger { background: var(--danger); padding: 5px 10px; font-size: 0.8rem; }
+    .field { margin-bottom: 10px; }
+    .field label {
+      display: block;
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 3px;
+    }
+    .field input, .field textarea {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 0.9rem;
+      font-family: inherit;
+    }
+    .status {
+      margin-top: 10px;
+      font-size: 0.88rem;
+      color: var(--muted);
+    }
+    .status.ok { color: var(--success); }
+    .status.err { color: var(--danger); }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+      margin-top: 12px;
+    }
+    th, td {
+      text-align: left;
+      padding: 10px 8px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    th { color: var(--muted); font-weight: 600; font-size: 0.8rem; }
+    tr.clickable:hover { background: #f1f5f9; cursor: pointer; }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      background: #e0f2fe;
+      color: #0369a1;
+    }
+    .progress-wrap {
+      display: none;
+      margin-top: 12px;
+      padding: 12px;
+      background: #f1f5f9;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+    .progress-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.85rem;
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+    .progress-bar-bg {
+      width: 100%;
+      height: 10px;
+      background: #cbd5e1;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .progress-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--primary);
+      transition: width 0.25s ease;
+    }
+    .progress-meta {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 6px;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Vietnamese Document AI</h1>
+    <div class="row">
+      <a href="/docs" target="_blank">Swagger API (/docs)</a>
+    </div>
+  </header>
+
+  <div class="container">
+    <!-- Upload Panel -->
+    <div class="card">
+      <h2>1. Tải lên tài liệu (PDF / Ảnh)</h2>
+      <div class="upload-box">
+        <input type="file" id="fileInput" accept=".pdf,.png,.jpg,.jpeg,.bmp,.tiff,.webp" />
+      </div>
+      <div class="row" style="justify-content: space-between;">
+        <label style="font-size: 0.85rem; color: var(--muted);">
+          <input type="checkbox" id="saveRawBoxes" />
+          Lưu tọa độ OCR (<code>ocr_pages</code>)
+        </label>
+        <button id="extractBtn" onclick="uploadAndExtract()">Trích xuất & Lưu MongoDB</button>
+      </div>
+      <div id="progressWrap" class="progress-wrap">
+        <div class="progress-header">
+          <span id="progressMsg">Đang chuẩn bị...</span>
+          <span id="progressPct">0%</span>
+        </div>
+        <div class="progress-bar-bg">
+          <div id="progressBar" class="progress-bar-fill"></div>
+        </div>
+        <div class="progress-meta">
+          <span id="progressPages">Trang: -</span>
+          <span id="progressTimer">Thời gian: 0.0s</span>
+        </div>
+      </div>
+      <div id="uploadStatus" class="status"></div>
+    </div>
+
+    <!-- Metadata Editor Panel -->
+    <div class="card">
+      <h2>2. Kết quả 7 trường Metadata <span id="activeDocId" class="badge" style="display:none;"></span></h2>
+      <div class="field"><label>Loại văn bản (loai_van_ban)</label><input id="f_loai_van_ban" /></div>
+      <div class="field"><label>Số, ký hiệu (so_ky_hieu)</label><input id="f_so_ky_hieu" /></div>
+      <div class="field"><label>Cơ quan ban hành (co_quan_ban_hanh)</label><input id="f_co_quan_ban_hanh" /></div>
+      <div class="field"><label>Ngày ban hành (ngay_ban_hanh)</label><input id="f_ngay_ban_hanh" /></div>
+      <div class="field"><label>Trích yếu (trich_yeu)</label><textarea id="f_trich_yeu" rows="2"></textarea></div>
+      <div class="field"><label>Người ký (nguoi_ky)</label><input id="f_nguoi_ky" /></div>
+      <div class="field"><label>Công báo (cong_bao)</label><input id="f_cong_bao" /></div>
+      <div class="row" style="justify-content: flex-end;">
+        <button id="saveEditBtn" class="secondary" onclick="saveMetadataEdits()" disabled>Lưu chỉnh sửa</button>
+      </div>
+      <div id="editStatus" class="status"></div>
+    </div>
+
+    <!-- Saved Documents List -->
+    <div class="card full-width">
+      <div class="row" style="justify-content: space-between; margin-bottom: 8px;">
+        <h2 style="margin: 0;">3. Tài liệu đã lưu trong MongoDB</h2>
+        <div class="row">
+          <input id="searchCode" placeholder="Tìm số, ký hiệu..." style="padding: 7px 10px; border: 1px solid var(--border); border-radius: 6px;" />
+          <input id="searchType" placeholder="Loại văn bản..." style="padding: 7px 10px; border: 1px solid var(--border); border-radius: 6px;" />
+          <button class="secondary" onclick="loadDocuments()">Tìm kiếm</button>
+        </div>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>File</th>
+            <th>Loại văn bản</th>
+            <th>Số, ký hiệu</th>
+            <th>Cơ quan ban hành</th>
+            <th>Ngày ban hành</th>
+            <th>Người ký</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="docsTableBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    const FIELDS = [
+      "loai_van_ban",
+      "so_ky_hieu",
+      "co_quan_ban_hanh",
+      "ngay_ban_hanh",
+      "trich_yeu",
+      "nguoi_ky",
+      "cong_bao"
+    ];
+    let currentDocId = null;
+
+    function fillMetadataForm(doc) {
+      currentDocId = doc.id;
+      const badge = document.getElementById("activeDocId");
+      badge.textContent = doc.filename || doc.id;
+      badge.style.display = "inline-block";
+      document.getElementById("saveEditBtn").disabled = false;
+      const meta = doc.metadata || {};
+      FIELDS.forEach((f) => {
+        document.getElementById("f_" + f).value = meta[f] || "";
+      });
+      document.getElementById("editStatus").textContent = "";
+    }
+
+    async function uploadAndExtract() {
+      const input = document.getElementById("fileInput");
+      const status = document.getElementById("uploadStatus");
+      const btn = document.getElementById("extractBtn");
+      const wrap = document.getElementById("progressWrap");
+      const bar = document.getElementById("progressBar");
+      const pctEl = document.getElementById("progressPct");
+      const msgEl = document.getElementById("progressMsg");
+      const pagesEl = document.getElementById("progressPages");
+      const timerEl = document.getElementById("progressTimer");
+
+      if (!input.files.length) {
+        status.className = "status err";
+        status.textContent = "Vui lòng chọn file PDF hoặc ảnh.";
+        return;
+      }
+
+      const formData = new FormData();
+      formData.append("file", input.files[0]);
+      formData.append("save_raw_boxes", document.getElementById("saveRawBoxes").checked);
+
+      btn.disabled = true;
+      status.className = "status";
+      status.textContent = "";
+      wrap.style.display = "block";
+      bar.style.width = "0%";
+      pctEl.textContent = "0%";
+      msgEl.textContent = "Đang tải file lên...";
+      pagesEl.textContent = "Trang: -";
+
+      const clientStart = performance.now();
+      const timerHandle = setInterval(() => {
+        const sec = ((performance.now() - clientStart) / 1000).toFixed(1);
+        timerEl.textContent = `Thời gian: ${sec}s`;
+      }, 100);
+
+      try {
+        const startRes = await fetch("/api/extract/async", { method: "POST", body: formData });
+        const startData = await startRes.json();
+        if (!startRes.ok) throw new Error(startData.detail || "Upload failed");
+
+        const jobId = startData.job_id;
+        while (true) {
+          await new Promise((r) => setTimeout(r, 400));
+          const jobRes = await fetch(`/api/jobs/${jobId}`);
+          const job = await jobRes.json();
+          if (!jobRes.ok) throw new Error(job.detail || "Failed to poll job");
+
+          const pct = job.progress ?? 0;
+          bar.style.width = pct + "%";
+          pctEl.textContent = pct + "%";
+          msgEl.textContent = job.message || "Đang xử lý...";
+          if (job.total_pages > 0) {
+            pagesEl.textContent = `Trang: ${job.current_page || 0}/${job.total_pages}`;
+          }
+
+          if (job.status === "completed") {
+            clearInterval(timerHandle);
+            const finalSec = (job.elapsed_seconds ?? ((performance.now() - clientStart) / 1000)).toFixed(2);
+            timerEl.textContent = `Thời gian: ${finalSec}s`;
+            fillMetadataForm(job.document);
+            status.className = "status ok";
+            status.textContent = `Hoàn thành trong ${finalSec}s! Đã lưu với ID: ${job.doc_id}`;
+            await loadDocuments();
+            break;
+          }
+          if (job.status === "failed") {
+            throw new Error(job.message || "Extraction failed");
+          }
+        }
+      } catch (err) {
+        clearInterval(timerHandle);
+        status.className = "status err";
+        status.textContent = "Lỗi: " + err.message;
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function saveMetadataEdits() {
+      if (!currentDocId) return;
+      const status = document.getElementById("editStatus");
+      const payload = {};
+      FIELDS.forEach((f) => {
+        payload[f] = document.getElementById("f_" + f).value;
+      });
+      try {
+        const res = await fetch(`/api/documents/${currentDocId}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Update failed");
+        status.className = "status ok";
+        status.textContent = "Đã cập nhật vào MongoDB.";
+        await loadDocuments();
+      } catch (err) {
+        status.className = "status err";
+        status.textContent = "Lỗi: " + err.message;
+      }
+    }
+
+    async function deleteDoc(id, ev) {
+      ev.stopPropagation();
+      if (!confirm("Xóa tài liệu này khỏi MongoDB?")) return;
+      await fetch(`/api/documents/${id}`, { method: "DELETE" });
+      if (currentDocId === id) currentDocId = null;
+      await loadDocuments();
+    }
+
+    async function loadDocuments() {
+      const code = document.getElementById("searchCode").value.trim();
+      const type = document.getElementById("searchType").value.trim();
+      const params = new URLSearchParams();
+      if (code) params.set("so_ky_hieu", code);
+      if (type) params.set("loai_van_ban", type);
+
+      const res = await fetch("/api/documents?" + params.toString());
+      const data = await res.json();
+      const tbody = document.getElementById("docsTableBody");
+      tbody.innerHTML = "";
+
+      (data.items || []).forEach((doc) => {
+        const m = doc.metadata || {};
+        const tr = document.createElement("tr");
+        tr.className = "clickable";
+        tr.onclick = () => fillMetadataForm(doc);
+        tr.innerHTML = `
+          <td>${doc.filename || ""}</td>
+          <td>${m.loai_van_ban || ""}</td>
+          <td>${m.so_ky_hieu || ""}</td>
+          <td>${m.co_quan_ban_hanh || ""}</td>
+          <td>${m.ngay_ban_hanh || ""}</td>
+          <td>${m.nguoi_ky || ""}</td>
+          <td><button class="danger" onclick="deleteDoc('${doc.id}', event)">Xóa</button></td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    loadDocuments();
+  </script>
+</body>
+</html>

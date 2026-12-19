@@ -14,3 +14,10 @@ bitsandbytes>=0.42.0
 # Data & Config Utilities
 PyYAML>=6.0
 tqdm>=4.65.0
+
+# Web API & Database
+fastapi>=0.115.0
+uvicorn>=0.32.0
+pymongo>=4.9.0
+python-dotenv>=1.0.0
+python-multipart>=0.0.9

@@ -9,7 +9,7 @@ OCR Pipeline siêu tinh gọn - Chỉ 1 hàm predict duy nhất
 import os
 import json
 from pathlib import Path
-from typing import Dict, Any, Union, Optional, List, Tuple
+from typing import Dict, Any, Union, Optional, List, Tuple, Callable
 import cv2
 import yaml
 import numpy as np
@@ -106,15 +106,19 @@ class OCRPipeline:
         self, 
         input_source: Union[str, np.ndarray], 
         dpi: Optional[int] = None, 
-        save_json: Optional[str] = None
+        save_json: Optional[str] = None,
+        progress_callback: Optional[Callable[[int, int, str], None]] = None,
     ) -> Dict[str, Any]:
         """
         Hàm OCR duy nhất: Nhận diện cả PDF, file ảnh hoặc numpy array.
         """
         pages_imgs, file_name = self._load_pages(input_source, dpi=dpi or self.default_dpi)
+        total_pages = len(pages_imgs)
         content_list, pages_list = [], []
 
         for page_idx, img in enumerate(pages_imgs, 1):
+            if progress_callback:
+                progress_callback(page_idx, total_pages, f"Đang OCR trang {page_idx}/{total_pages}...")
             h, w = img.shape[:2]
             boxes, crops = self.detector.detect(img)
 
